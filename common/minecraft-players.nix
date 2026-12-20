@@ -10,6 +10,7 @@ rec {
     coolrunnings22 = "72ec6d21-f772-4db3-9e8f-fffc45fa4c76";
     Golden_Wraith  = "5e584a8e-c3da-4c99-ad04-ea1696334cf5";
     AutoTFC        = "2b301496-6f61-4d84-8209-2991ae35f238";
+    CasinoPro      = "594e166f-9fc0-4a50-a123-3f49136e2255";
   };
 
   operators = {
