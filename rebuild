@@ -98,7 +98,9 @@ if ! "${NH_CMD[@]}" . -H "${TARGET_HOST}"; then
     exit 1
 fi
 
-GENERATION=$(nh os info | awk '/\(current\)/ {print $1; exit}' || true)
+# nh before 4.5 marks the active generation "(current)"; 4.5 (nixnotdix, on
+# unstable) prints "(running, boot)" instead.
+GENERATION=$(nh os info | awk '/\((current|running)/ {print $1; exit}' || true)
 if [[ ! "$GENERATION" =~ ^[0-9]+$ ]]; then
     echo -e "${RED}Error: could not determine current generation from 'nh os info'${NC}" >&2
     echo -e "${YELLOW}Rebuild succeeded; commit and push manually${NC}" >&2
