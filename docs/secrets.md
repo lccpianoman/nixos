@@ -10,11 +10,36 @@
 | `nixvps.host.pub`, `nixcraft.host.pub`, `calliope.host.pub` | Server SSH host keys. Pinned as `programs.ssh.knownHosts` on nixnotdix, and each host's sops recipient |
 | `github.com.pub` | GitHub's host key, pinned so the `git push` at the end of `./rebuild` never prompts |
 
-Private keys never leave the machine that generated them. Servers pull this
-repo over HTTPS (it is public), so they hold no key for it at all. Pinning
-the host keys means a reinstalled server fails loudly instead of prompting,
-and that a reinstall must seed the old host key, or the pin has to be
-updated. See each host's install notes.
+Private keys never leave the machine that generated them. (The admin key
+moved once, from the bare-metal nixnotdix to the NixOS-WSL nixnotdix on the
+same PC.) Pinning the host keys means a reinstalled server fails loudly
+instead of prompting, and that a reinstall must seed the old host key, or the
+pin has to be updated. See each host's install notes.
+
+### How servers reach GitHub
+
+The repo is public, so a server needs no credential to pull, only to push
+(which `./rebuild` tries at the end). The intent is HTTPS and no key, but two
+servers hold a personal GitHub key. As of 2026-12-20:
+
+| Host | Clone remote | `~/.ssh` user key | GitHub access |
+|---|---|---|---|
+| calliope | `git@github.com:lccpianoman/nixos.git` (SSH) | `luke@calliope`, made on the host | Account key on `lccpianoman`: pull and push here, and on every other repo of the account |
+| nixvps | `https://github.com/lccpianoman/nixos.git` | `luke@nixvps`, made on the host | Account key on `lccpianoman`, unused by the HTTPS clone |
+| nixcraft | `https://github.com/lccpianoman/nixos.git` | none (`id_ed25519.pub` is a stray copy of the admin *public* key; there is no private half) | None; `./rebuild`'s push fails, as intended |
+
+None of these keys is in `keys/` or managed by Nix; they were made by hand
+with `ssh-keygen` and added on GitHub under Settings › SSH keys. GitHub's
+greeting tells the two kinds apart: `ssh -T git@github.com` answers
+`Hi lccpianoman!` for an account key and `Hi lccpianoman/nixos!` for a
+repository deploy key.
+
+An account key on calliope is the widest of these: calliope serves Seerr and
+Plex to the internet, so a compromise there would carry write access to every
+repo on the account. To narrow it, replace it with a deploy key on this repo
+only (read-only if calliope should not push), or switch calliope's remote to
+HTTPS and remove the key from GitHub, as on nixcraft. nixvps's key is not
+needed by its HTTPS clone at all.
 
 To add an admin device, drop its public key in `keys/` and list it in
 `common/server-base.nix`.

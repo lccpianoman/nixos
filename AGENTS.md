@@ -42,8 +42,11 @@ secrets/
 
 ## Keys and secrets
 - `keys/` is public keys only: safe to commit, safe to publish.
-- Private keys never leave the machine that generated them; servers pull this
-  repo over HTTPS, so they hold no key.
+- Private keys never leave the machine that generated them. The repo is
+  public, so servers need no credential to pull, but calliope (SSH remote)
+  and nixvps hold hand-made `lccpianoman` account keys; nixcraft holds none.
+  Current state and the risk are in `docs/secrets.md` "How servers reach
+  GitHub". Never copy the admin private key to a server to make a push work.
 - Secrets are sops-nix encrypted under `secrets/`, decrypted at activation with
   each host's SSH host key. Recipients live in `.sops.yaml`.
 - Never write a plaintext secret into the repo, and never `cat` one into a
