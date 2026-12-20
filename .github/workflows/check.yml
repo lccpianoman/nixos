@@ -15,5 +15,3 @@ jobs:
         run: nix flake check --no-build --no-write-lock-file
       - name: ShellCheck rebuild script
         run: nix run nixpkgs#shellcheck -- ./rebuild
-      - name: Lint weather script
-        run: nix run nixpkgs#ruff -- check hosts/nixnotdix/assets/weather/main.py

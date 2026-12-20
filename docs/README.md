@@ -12,7 +12,7 @@ Operational documentation for the hosts in this flake. The top-level
 
 ## Hosts
 
-- [nixnotdix](nixnotdix.md): gaming / dev workstation
+- [nixnotdix](nixnotdix.md): NixOS-WSL dev environment
 - [nixvps](nixvps.md): Linode VPS running Vaultwarden
 - [nixcraft](nixcraft.md): Vultr VPS running a Minecraft server
 - [calliope](calliope.md): Dell R730xd home server

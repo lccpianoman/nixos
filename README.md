@@ -4,7 +4,7 @@
 [![NixOS 26.05](https://img.shields.io/badge/NixOS-26.05-5277C3?logo=nixos&logoColor=white)](https://nixos.org)
 
 Declarative [NixOS](https://nixos.org) configuration for four machines (a
-desktop, two VPSes and a home file server), managed from a single flake.
+WSL dev environment, two VPSes and a home file server), managed from a single flake.
 Secrets are encrypted into the repo with [sops-nix], so the whole thing is
 public and still rebuilds every host from a clean clone.
 
@@ -12,12 +12,13 @@ public and still rebuilds every host from a clean clone.
 
 | Host | Role | Notes |
 |---|---|---|
-| [`nixnotdix`](docs/nixnotdix.md) | Gaming / dev workstation | SwayFX on NVIDIA, Zen kernel, home-manager |
+| [`nixnotdix`](docs/nixnotdix.md) | Dev environment | NixOS-WSL on the Windows desktop, nixos-unstable, home-manager |
 | [`nixvps`](docs/nixvps.md) | Linode VPS | Vaultwarden behind Caddy, nightly restic backups to B2 |
 | [`nixcraft`](docs/nixcraft.md) | Vultr VPS | Fabric Minecraft server with nightly world snapshots |
 | [`calliope`](docs/calliope.md) | Dell R730xd home server | 82 TiB raidz2 pool, NFS, Plex, \*arr stack, Immich, test Minecraft server |
 
-All hosts track `nixos-26.05`; `nixnotdix` adds `home-manager` `release-26.05`.
+The servers track `nixos-26.05`; `nixnotdix` tracks `nixos-unstable`, with
+`home-manager` master and NixOS-WSL.
 
 ## Layout
 
@@ -53,7 +54,7 @@ and the pinned overrides to re-check after a flake update.
 |---|---|
 | [Operations](docs/operations.md) | Rebuilding, updating, pins, checks, code style |
 | [Keys and secrets](docs/secrets.md) | SSH key layout, sops workflow, the pre-commit hook |
-| [nixnotdix](docs/nixnotdix.md) | Desktop stack, NVIDIA, theming |
+| [nixnotdix](docs/nixnotdix.md) | WSL setup, channel, NFS mount |
 | [nixvps](docs/nixvps.md) | Vaultwarden, backups and restore |
 | [nixcraft](docs/nixcraft.md) | Minecraft server, console, backups, install |
 | [calliope](docs/calliope.md) | Hardware, fibre link, fans, Minecraft, install |

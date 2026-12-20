@@ -9,7 +9,7 @@
 ## Hosts
 | Host | Role |
 |---|---|
-| `nixnotdix` | Gaming/dev workstation (Sway, NVIDIA, Zen kernel) |
+| `nixnotdix` | NixOS-WSL dev environment on the Windows desktop (nixos-unstable, home-manager; old bare-metal desktop config is on the `nixnotdix-desktop` branch) |
 | `nixvps` | Linode VPS (Vaultwarden behind Caddy) |
 | `nixcraft` | Vultr VPS (Minecraft server) |
 | `calliope` | Dell R730xd home file server (fibre-only, patched ixgbe, 12-disk raidz2 `storage` pool, media stack behind Caddy, public test Minecraft server; see `docs/calliope-media.md`) |
@@ -71,18 +71,19 @@ The table of pinned overrides, where each lives and when it can be removed,
 is `docs/operations.md` "Pinned overrides". Keep that table current when
 adding or removing a pin. Check what nixpkgs ships with:
 ```bash
-nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs.nixpkgs.legacyPackages.x86_64-linux; in { nvidia = p.linuxPackages_zen.nvidiaPackages.stable.version; clonehero = p.clonehero.version; immich = p.immich.version; swayfx = p.swayfx-unwrapped.version; scenefx = p.scenefx.version; }'
+nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs.nixpkgs.legacyPackages.x86_64-linux; in { immich = p.immich.version; }'
 ```
 
 ## Notes
 - `rebuild` only applies to the local host where it runs.
-- `flake.nix` has a second nixpkgs input, `nixpkgs-unstable`, feeding exactly
-  one overlay on `nixnotdix`: `claude-code` and `proton-ge-bin`. Keep it to
-  those two, both leaf/prebuilt packages; pulling anything else from
-  unstable mixes two channels' stdenv into one closure. It is `import`ed with
-  `prev.config` rather than read from `legacyPackages` because `claude-code`
-  is unfree and `legacyPackages` carries its own config. See
-  `docs/operations.md` "The unstable input".
+- `flake.nix` has a second nixpkgs input, `nixpkgs-unstable`, used only by
+  `nixnotdix` (built with `nixpkgs-unstable.lib.nixosSystem`; `home-manager`
+  master and `nixos-wsl` follow it). The servers stay on stable `nixpkgs` and
+  must take nothing from unstable. See `docs/operations.md` "The unstable
+  input".
+- `nixnotdix` is WSL: no bootloader, kernel, GPU or desktop config belongs in
+  it. Its `stateVersion` is `26.05` (when the WSL install was created), not
+  the old bare-metal `25.11`; never "restore" that.
 - `nixnotdix` uses home-manager; `nixvps`, `nixcraft` and `calliope` are
   NixOS-only.
 - `calliope`'s media services (`hosts/calliope/{caddy,plex,qbittorrent,
@@ -141,21 +142,3 @@ nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs
   source, so a `nix flake update` that moves the LTS kernel past what the packaged
   ZFS supports fails the build. Check `boot.kernelPackages.kernel.version`
   against `pkgs.zfs` before assuming a kernel bump is safe.
-- `nixnotdix`'s wallpaper is rendered at build time by
-  `hosts/nixnotdix/wallpaper.nix` from `theme.wallpaper` in `theme.nix`;
-  ImageMagick is a build input of that derivation only, not a system package.
-  `sway.nix` and `configuration.nix` both `import ./wallpaper.nix { inherit
-  pkgs; }`; home-manager uses `useGlobalPkgs`, so that is one derivation.
-  `theme.colors.accent` is the single emphasis colour; use it (not `blue`) for
-  focus, selection and active states so the look stays one-accent.
-- Firefox theming lives in `hosts/nixnotdix/home/firefox.nix` + `home/firefox/`.
-  The CSS files carry at-delimited placeholders substituted from `theme.nix`;
-  never hard-code a colour in them. One store-written `file://` document is both
-  the homepage and the new tab page: `home/firefox/newtab.cfg` is an autoconfig
-  script (appended to the wrapper's `mozilla.cfg` via `extraPrefsFiles`) that
-  reads the `nixos.newtab.url` pref and assigns `AboutNewTab.newTabURL`. Firefox
-  blanks the URL bar for any URL equal to that one (`isInitialPage` in
-  `browser.js`), which is the whole point, so keep the two prefs identical.
-  `extraPrefsFiles` entries must be derivations, not bare paths: the wrapper
-  splices them with `toString`, which strips the string context a path needs to
-  become a build input.

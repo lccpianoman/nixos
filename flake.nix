@@ -3,21 +3,19 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Tracked solely for claude-code, github-copilot-cli and proton-ge-bin,
-    # which release far faster than the stable channel backports them.
-    # claude-code is built against unstable's stdenv but is a leaf package;
-    # github-copilot-cli is GitHub's prebuilt release tarball; proton-ge-bin
-    # is a prebuilt binary run inside Steam's own runtime, so none mixes
-    # unstable libraries into the rest of the closure. Nothing else may be
-    # taken from this input.
+    # nixnotdix (NixOS-WSL) runs entirely on unstable; the servers stay on
+    # the stable channel above. No server may take anything from this input.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # nixnotdix only, so it follows unstable; master is the branch that
+    # tracks nixos-unstable.
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
-      inputs.nixpkgs.follows = "nixpkgs";
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
-    nur = {
-      url = "github:nix-community/NUR";
-      inputs.nixpkgs.follows = "nixpkgs";
+    # The WSL integration module nixnotdix is built on.
+    nixos-wsl = {
+      url = "github:nix-community/NixOS-WSL/main";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
     # Declarative partitioning, used by nixos-anywhere to install nixcraft.
     disko = {
@@ -37,12 +35,13 @@
     };
   };
 
-  outputs = { nixpkgs, nixpkgs-unstable, home-manager, nur, disko, nix-minecraft, sops-nix, ... }:
+  outputs = { nixpkgs, nixpkgs-unstable, home-manager, nixos-wsl, disko, nix-minecraft, sops-nix, ... }:
   let
-    mkHost = modules: nixpkgs.lib.nixosSystem {
+    mkHostWith = channel: modules: channel.lib.nixosSystem {
       system = "x86_64-linux";
       inherit modules;
     };
+    mkHost = mkHostWith nixpkgs;
   in {
     nixosConfigurations.nixvps = mkHost [
       sops-nix.nixosModules.sops
@@ -65,22 +64,8 @@
       ./hosts/nixcraft/configuration.nix
     ];
 
-    nixosConfigurations.nixnotdix = mkHost [
-      {
-        nixpkgs.overlays = [
-          nur.overlays.default
-          # claude-code, github-copilot-cli and proton-ge-bin only, straight
-          # from unstable; see the input comment. Imported rather than read
-          # from legacyPackages so it picks up this host's nixpkgs.config
-          # (claude-code and github-copilot-cli are unfree).
-          (final: prev: {
-            inherit (import nixpkgs-unstable {
-              inherit (prev.stdenv.hostPlatform) system;
-              inherit (prev) config;
-            }) claude-code github-copilot-cli proton-ge-bin;
-          })
-        ];
-      }
+    nixosConfigurations.nixnotdix = mkHostWith nixpkgs-unstable [
+      nixos-wsl.nixosModules.default
       ./hosts/nixnotdix/configuration.nix
       home-manager.nixosModules.home-manager
       {

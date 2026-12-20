@@ -39,7 +39,7 @@ in
 
     initExtra = ''
       # Named by role, not by hue, so a palette swap can't strand these.
-      # Never use c.text here: alacritty already paints normal output with it.
+      # Never use c.text here: the terminal already paints normal output with it.
       C_HOST="\e[38;2;${ansi c.accent}m"
       C_PATH="\e[38;2;${ansi t.purple}m"
       C_GIT="\e[38;2;${ansi t.blue}m"

@@ -61,9 +61,6 @@ happens.
 
 | Pin | Where | Remove when |
 |---|---|---|
-| NVIDIA `595.99.02` | `hosts/nixnotdix/configuration.nix` (`hardware.nvidia.package`) | nixpkgs `nvidiaPackages.stable >= 595.99.02` |
-| CloneHero `1.1.0.6161` | `hosts/nixnotdix/configuration.nix` overlay + `hosts/nixnotdix/pkgs/clonehero.nix` | nixpkgs `clonehero >= 1.1.0.6161` |
-| SwayFX `0.6` + scenefx `0.5` | `hosts/nixnotdix/configuration.nix` overlay | nixpkgs `swayfx-unwrapped >= 0.6` and `scenefx >= 0.5` |
 | Minecraft Java 25 override | `hosts/nixcraft/minecraft/server.nix`, `hosts/calliope/minecraft.nix` (`jre_headless = pkgs.jdk25_headless`) | nix-minecraft's `mkTextileServer` picks its JRE from `java_versions` (it still takes nixpkgs' default `jre_headless`, Java 21, and MC 26.x needs 25) |
 | Carpet Extra fork | `hosts/calliope/minecraft.nix` (`mods.carpet-extra`, from `vvcDaDa/carpet-extra`) | `gnembon/carpet-extra` publishes a 26.3 build (on Modrinth as `carpet-extra`) |
 | Standing On Air mod | `hosts/calliope/minecraft.nix` (`mods.standing-on-air`) | Mojang fixes MC-311727 (26.3 checks support blocks before applying player movement) |
@@ -74,56 +71,39 @@ happens.
 Check what nixpkgs currently ships:
 
 ```bash
-nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs.nixpkgs.legacyPackages.x86_64-linux; in { nvidia = p.linuxPackages_zen.nvidiaPackages.stable.version; clonehero = p.clonehero.version; immich = p.immich.version; swayfx = p.swayfx-unwrapped.version; scenefx = p.scenefx.version; }'
+nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs.nixpkgs.legacyPackages.x86_64-linux; in { immich = p.immich.version; }'
 ```
 
 ### The unstable input
 
-`flake.nix` carries a second nixpkgs, `nixpkgs-unstable`, feeding exactly one
-overlay on `nixnotdix`: `claude-code`, `github-copilot-cli` and
-`proton-ge-bin`. All three release far faster than the stable channel
-backports them, and all three are safe to take from another channel
-(`claude-code` is a leaf package, `github-copilot-cli` is GitHub's prebuilt
-release tarball, and `proton-ge-bin` is a prebuilt binary that runs inside
-Steam's own runtime), so none mixes unstable libraries into the rest of the
-closure.
+`flake.nix` carries a second nixpkgs, `nixpkgs-unstable`, used by exactly one
+host: `nixnotdix` is built with `nixpkgs-unstable.lib.nixosSystem`, and its
+`home-manager` (master) and `nixos-wsl` inputs follow it. The three servers
+use the stable `nixpkgs` input and must take nothing from unstable.
 
-Keep it to those three. Anything else pulled from unstable mixes two
-channels' glibc and stdenv into one system. The overlay `import`s unstable
-with the host's `nixpkgs.config` rather than reading `legacyPackages`,
-because `claude-code` and `github-copilot-cli` are unfree and
-`legacyPackages` carries its own config. Check what the overlay is actually
-serving:
-
-```bash
-nix eval .#nixosConfigurations.nixnotdix.config.home-manager.users.luke.home.packages \
-  --apply 'ps: map (p: p.name) (builtins.filter (p: builtins.elem (p.pname or "") [ "claude-code" "github-copilot-cli" ]) ps)'
-```
-
-The other three hosts use stable `claude-code`.
+After a `nix flake update`, keep `home-manager` master and `nixpkgs-unstable`
+at matching release numbers; a mismatch shows up as an evaluation warning
+("You are using Home Manager version X and Nixpkgs version Y"). Updating just
+nixnotdix's channel is `nix flake update nixpkgs-unstable home-manager
+nixos-wsl`.
 
 ## Checks
 
 CI ([`.github/workflows/check.yml`](../.github/workflows/check.yml)) runs the
-first three on every push and pull request.
+first two on every push and pull request.
 
 ```bash
 nix flake check --no-build --no-write-lock-file          # just check
 nix run nixpkgs#shellcheck -- ./rebuild                  # just shellcheck
-nix run nixpkgs#ruff -- check hosts/nixnotdix/assets/weather/main.py
-just check-sway        # validate nixnotdix's generated sway config against swayfx
 just check-secrets     # confirm every file under secrets/ is encrypted
 ```
-
-`check-sway` exists because SwayFX's GLES2-only renderer cannot start inside
-the Nix sandbox, so home-manager's `checkConfig` is off for it.
 
 ## Code style
 
 There is deliberately no Nix formatter and no `formatter` flake output.
-`nixfmt` collapses the aligned `=` blocks in `theme.nix`, `mako.nix`,
-`fuzzel.nix`, `waybar.nix` and `sway.nix`, cannot be told not to, and a
-whole-tree run rewrites 18 of 30 files for no change in output. Match the
+`nixfmt` collapses the aligned `=` blocks this repo uses (`theme.nix`,
+`bash.nix`, `common/server-base.nix` and others), cannot be told not to, and
+a whole-tree run rewrote most of the tree for no change in output. Match the
 surrounding style by hand.
 
 Comments explain *why*, not *what*, especially for anything that was
