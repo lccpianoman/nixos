@@ -173,6 +173,11 @@ AUTH_SYS trusts whatever uid the client sends, so the export is only as safe
 as the LAN, hence the `192.168.0.0/24` restriction and `root_squash`.
 Anything beyond the LAN should go through a tunnel, not a wider CIDR.
 
+nixnotdix (NixOS-WSL, `192.168.0.76`) has its own export entry with
+`insecure`, because WSL cannot send from a privileged source port; it mounts
+with `noresvport`. Every other LAN address keeps the default `secure`. See
+[nixnotdix](nixnotdix.md#network).
+
 The export carries the `mountpoint` option, the required companion to the
 `nofail` mounts: without it a pool that failed to import would leave nfsd
 exporting the bare directory on the root NVMe, and clients would write into

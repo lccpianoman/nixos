@@ -15,8 +15,17 @@
     # tmpfiles-created directory on the root NVMe, and clients write into the
     # OS disk thinking they are writing to 82 TiB of raidz2. With it, the export
     # simply does not happen unless the dataset is really mounted there.
+    #
+    # 192.168.0.76 is nixnotdix (NixOS-WSL on the Windows desktop) and needs
+    # `insecure`: under WSL's NAT its privileged source port is rewritten to a
+    # high one, and in mirrored mode Windows drops the SYN-ACK to a privileged
+    # port, so it mounts with `noresvport` instead. Without `insecure` that is
+    # refused with "Operation not permitted". The port check is a weak guard
+    # anyway when AUTH_SYS already trusts the client's uid. Keep it to that one
+    # address (DHCP-reserved); the rest of the LAN keeps `secure`. A host entry
+    # takes precedence over the subnet one.
     exports = ''
-      /srv/media 192.168.0.0/24(rw,sync,no_subtree_check,root_squash,mountpoint)
+      /srv/media 192.168.0.76(rw,sync,no_subtree_check,root_squash,mountpoint,insecure) 192.168.0.0/24(rw,sync,no_subtree_check,root_squash,mountpoint)
     '';
   };
 

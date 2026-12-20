@@ -13,6 +13,10 @@
 
   wsl.enable = true;
   wsl.defaultUser = "luke";
+  # WSL regenerates /etc/hosts by default, which silently drops
+  # networking.hosts (calliope below) and leaves mount.nfs unable to resolve
+  # it. The Windows hosts file it would copy in is empty, so nothing is lost.
+  wsl.wslConf.network.generateHosts = false;
 
   # Release this WSL install was first created with; pins on-disk data
   # formats. NOT the old bare-metal 25.11. Only change after reading that
@@ -57,14 +61,18 @@
 
   # calliope's media library. automount rather than a boot-time mount: WSL has
   # to come up whether or not the file server is awake, so the mount happens
-  # on first access and unmounts again after ten idle minutes. Under WSL2's
-  # NAT, calliope sees the Windows host's LAN address, which the export's
-  # 192.168.0.0/24 already covers.
+  # on first access and unmounts again after ten idle minutes. WSL runs in
+  # mirrored networking mode (C:\Users\lukec\.wslconfig), so calliope sees
+  # the Windows host's own address, 192.168.0.76.
   fileSystems."/mnt/media" = {
     device = "calliope:/srv/media";
     fsType = "nfs";
     options = [
       "nfsvers=4.2"
+      # Use an unprivileged source port. Windows drops replies to privileged
+      # ports in WSL's mirrored mode; calliope exports `insecure` to this host
+      # for it (hosts/calliope/nfs.nix).
+      "noresvport"
       "noauto"
       "x-systemd.automount"
       "x-systemd.idle-timeout=600"

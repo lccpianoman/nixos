@@ -40,8 +40,11 @@ sops recipient, so this is still where secrets are edited from; see
 
 ## Network
 
-- WSL2 runs behind NAT, so outbound connections reach the LAN from the Windows
-  host's LAN address.
+- WSL2 runs in mirrored networking mode (`networkingMode=mirrored` in
+  `C:\Users\lukec\.wslconfig`, outside this repo), so it shares the Windows
+  host's LAN address, `192.168.0.76`. Keep that address DHCP-reserved:
+  calliope's NFS export names it. `wsl.wslConf.network.generateHosts` is off
+  so `networking.hosts` actually reaches `/etc/hosts`.
 - Pinned server host keys in `programs.ssh.knownHosts` for `nixvps`,
   `nixcraft`, `calliope` and `github.com`.
 - SSH aliases in `home/ssh.nix` so `ssh calliope` / `ssh nixvps` / `ssh
@@ -49,10 +52,12 @@ sops recipient, so this is still where secrets are edited from; see
   `networking.hosts` entry, which is what lets `mount.nfs` resolve it.
 - `/mnt/media` is an NFSv4.2 automount of `calliope:/srv/media`. It mounts on
   first access and unmounts after ten idle minutes, so WSL starts fine when
-  the file server is off. calliope's export allows `192.168.0.0/24`, which
-  covers the Windows host's address. `luke` is pinned to uid 1000 and the
-  `media` group to gid 3000 to match calliope, because NFS puts numeric ids
-  on the wire.
+  the file server is off. It mounts with `noresvport` and calliope exports
+  `insecure` to `192.168.0.76` only: WSL cannot use a privileged source port
+  (NAT rewrites it, and in mirrored mode Windows drops the replies), and the
+  default `secure` export refuses anything else with "Operation not
+  permitted". `luke` is pinned to uid 1000 and the `media` group to
+  gid 3000 to match calliope, because NFS puts numeric ids on the wire.
 
 ## Software
 
