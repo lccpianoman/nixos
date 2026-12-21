@@ -3,7 +3,8 @@
 ## Source of truth
 - `README.md` is the overview; `docs/` is the human/operational source of
   truth (one page per host, plus `docs/operations.md` and `docs/secrets.md`).
-- This file is for agent instructions and quick repo context.
+- This file (`AGENTS.md`) is for agent instructions and quick repo context.
+  `CLAUDE.md` is a local, gitignored symlink to it; edit `AGENTS.md`.
 - If they drift, trust `docs/` and update this file.
 
 ## Hosts
@@ -16,6 +17,8 @@
 
 ## Repo layout (high-level)
 ```text
+AGENTS.md              (CLAUDE.md -> AGENTS.md, local and gitignored)
+README.md
 flake.nix
 flake.lock
 rebuild
@@ -26,8 +29,9 @@ common/
   server-base.nix
   identity.nix
   minecraft-players.nix
+  cloudflare-ranges.nix  (Caddy trusted proxies on nixvps and calliope)
 hosts/
-  nixnotdix/
+  nixnotdix/           (WSL: configuration.nix, home.nix, home/, bash.nix, theme.nix)
   nixvps/
   nixcraft/
   calliope/
@@ -36,8 +40,11 @@ keys/
   nixvps.host.pub
   nixcraft.host.pub
   calliope.host.pub
+  github.com.pub
 secrets/
 .sops.yaml
+.githooks/pre-commit
+.github/workflows/check.yml
 ```
 
 ## Keys and secrets
@@ -59,8 +66,9 @@ secrets/
 - After any Luke-run `nix flake update`, re-check pin removal conditions and report.
 - No Nix formatter, on purpose: don't run `nix fmt` and don't re-add a
   `formatter` output. `nixfmt` collapses the aligned `=` blocks this repo uses
-  and rewrites 18 of 30 files for zero change in output. Match local style by
-  hand; see `docs/operations.md` "Code style".
+  and rewrites most of the tree for zero change in output. Match local style
+  by hand; see `docs/operations.md` "Code style". nixnotdix installs `nixfmt`
+  for other projects; that is not permission to run it here.
 - Never add calliope's twelve SAS disks to `hosts/calliope/disko.nix`, and never
   describe the `storage` pool declaratively. That file covering only the boot
   NVMe is what makes `disko --mode destroy,format,mount` unable to wipe 82 TiB
@@ -78,7 +86,10 @@ nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs
 ```
 
 ## Notes
-- `rebuild` only applies to the local host where it runs.
+- `rebuild` only applies to the local host where it runs. It reads the new
+  generation number from `nh os info`, whose marker differs by channel: stable
+  `nh` prints `(current)`, while `nh` 4.5 on unstable (nixnotdix) prints
+  `(running, boot)`. The awk pattern matches both; keep it that way.
 - `flake.nix` has a second nixpkgs input, `nixpkgs-unstable`, used only by
   `nixnotdix` (built with `nixpkgs-unstable.lib.nixosSystem`; `home-manager`
   master and `nixos-wsl` follow it). The servers stay on stable `nixpkgs` and
@@ -87,6 +98,15 @@ nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs
 - `nixnotdix` is WSL: no bootloader, kernel, GPU or desktop config belongs in
   it. Its `stateVersion` is `26.05` (when the WSL install was created), not
   the old bare-metal `25.11`; never "restore" that.
+- `nixnotdix` keeps `wsl.wslConf.network.generateHosts = false`. With it on,
+  WSL rewrites `/etc/hosts` and drops `networking.hosts`, so `mount.nfs` can no
+  longer resolve `calliope`. The ssh alias still works, which hides the problem.
+- `nixnotdix`'s `/mnt/media` NFS automount MUST keep `noresvport`, and
+  `hosts/calliope/nfs.nix` keeps a separate `insecure` export for
+  `192.168.0.76` only (the Windows host, DHCP-reserved; WSL runs in mirrored
+  networking mode). WSL cannot send from a privileged port, so removing
+  either side makes the mount fail with "Operation not permitted". Don't widen
+  `insecure` to the rest of the LAN. Details in `docs/nixnotdix.md` "Network".
 - `nixnotdix` uses home-manager; `nixvps`, `nixcraft` and `calliope` are
   NixOS-only.
 - `calliope`'s media services (`hosts/calliope/{caddy,plex,qbittorrent,

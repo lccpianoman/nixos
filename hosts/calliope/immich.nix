@@ -22,8 +22,8 @@
 # CVE-2026-82272. Both need an *authenticated account* abusing shared-album
 # roles or share-link visibility; with two trusted accounts on a LAN-only
 # service, neither is reachable. Permitted explicitly rather than silenced
-# globally, and tracked in AGENTS.md's pins table: drop the permit and let the
-# module take stock immich once nixpkgs has >= 3.0.3.
+# globally, and tracked in the pins table in docs/operations.md: drop the
+# permit and let the module take stock immich once nixpkgs has >= 3.0.3.
 {
   nixpkgs.config.permittedInsecurePackages = [ "immich-2.7.5" ];
 
