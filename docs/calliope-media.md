@@ -262,9 +262,5 @@ Never give it a public vhost.
   UI, not this repo.
 - It binds `127.0.0.1` explicitly: the module default `localhost` resolves
   to `::1` under node, and Caddy proxies to v4 loopback.
-- This nixpkgs ships Immich 2.7.5, EOL and marked insecure, so `immich.nix`
-  carries a `permittedInsecurePackages` permit. See
-  [Operations › Pinned overrides](operations.md#pinned-overrides) for when
-  to drop it.
 
 [TRaSH Guides]: https://trash-guides.info

@@ -54,18 +54,16 @@ against `pkgs.zfs` before assuming a kernel bump is safe.
 
 ### Pinned overrides
 
-Several packages are overridden locally until nixpkgs catches up. Each is
-written to self-expire (the overlay compares versions and falls back to
-nixpkgs once it is newer), but the dead code should be removed once that
-happens.
+Several packages are overridden locally until upstream catches up. None of
+them expires on its own: each is a hard-coded override that stays in force
+until it is removed by hand, so re-check every row after a flake update.
 
 | Pin | Where | Remove when |
 |---|---|---|
 | Minecraft Java 25 override | `hosts/nixcraft/minecraft/server.nix`, `hosts/calliope/minecraft.nix` (`jre_headless = pkgs.jdk25_headless`) | nix-minecraft's `mkTextileServer` picks its JRE from `java_versions` (it still takes nixpkgs' default `jre_headless`, Java 21, and MC 26.x needs 25) |
 | Carpet Extra fork | `hosts/calliope/minecraft.nix` (`mods.carpet-extra`, from `vvcDaDa/carpet-extra`) | `gnembon/carpet-extra` publishes a 26.3 build (on Modrinth as `carpet-extra`) |
-| Standing On Air mod | `hosts/calliope/minecraft.nix` (`mods.standing-on-air`) | Mojang fixes MC-311727 (26.3 checks support blocks before applying player movement) |
+| Standing On Air mod | `hosts/calliope/minecraft.nix` (`mods.standing-on-air`) | calliope moves to MC 26.4 or later. Mojang fixed MC-311727 (26.3 checks support blocks before applying player movement) in 26.4 Snapshot 1, but the fix never reached 26.3 |
 | ixgbe BiDi SFP patch | `hosts/calliope/ixgbe-bidi.{nix,patch}` | upstream `ixgbe` accepts 1000BASE-BX modules whose SFF-8472 byte 6 is blank (currently it requires the `BASEBX10` bit *and* `bitrate_nominal == 0xD`) |
-| Immich `2.7.5` insecure permit | `hosts/calliope/immich.nix` (`permittedInsecurePackages`) | nixpkgs `immich >= 3.0.3` (expected with 26.11). 2.x is EOL with CVE-2026-59258 / CVE-2026-82272; both need an authenticated account, so it is tolerable LAN-only with two trusted users |
 | Caddy `withPlugins` hash | `hosts/calliope/caddy.nix` | Never; it is a vendor hash, not a version pin. A flake update that moves Caddy or the cloudflare plugin fails the build with the replacement hash in the error |
 
 Check what nixpkgs currently ships:

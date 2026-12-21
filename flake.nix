@@ -2,7 +2,7 @@
   description = "Luke's NixOS configurations";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # nixnotdix (NixOS-WSL) runs entirely on unstable; the servers stay on
     # the stable channel above. No server may take anything from this input.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";

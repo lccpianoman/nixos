@@ -13,7 +13,8 @@
 {
   boot.supportedFilesystems.zfs = true;
 
-  # Becomes the default in 26.11, and warns until set. calliope has no ZFS root
+  # Defaults to false only for stateVersion >= 26.11; calliope's is 26.05, so
+  # without this it would still default to true. calliope has no ZFS root
   # pool at all, so forcing one past a hostid mismatch could only ever paper
   # over a pool that another machine still thinks it owns.
   boot.zfs.forceImportRoot = false;

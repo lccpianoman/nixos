@@ -2,7 +2,7 @@
 
 Development environment: [NixOS-WSL](https://github.com/nix-community/NixOS-WSL)
 running under WSL2 on the Windows desktop. The only host on `nixos-unstable`
-(the servers track `nixos-26.05`) and the only host that uses home-manager;
+(the servers track `nixos-26.11`) and the only host that uses home-manager;
 its user environment is `hosts/nixnotdix/home.nix` and the modules under
 `hosts/nixnotdix/home/`.
 

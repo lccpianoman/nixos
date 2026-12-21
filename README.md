@@ -1,7 +1,7 @@
 # nixos
 
 [![checks](https://github.com/lccpianoman/nixos/actions/workflows/check.yml/badge.svg)](https://github.com/lccpianoman/nixos/actions/workflows/check.yml)
-[![NixOS 26.05](https://img.shields.io/badge/NixOS-26.05-5277C3?logo=nixos&logoColor=white)](https://nixos.org)
+[![NixOS 26.11](https://img.shields.io/badge/NixOS-26.11-5277C3?logo=nixos&logoColor=white)](https://nixos.org)
 
 Declarative [NixOS](https://nixos.org) configuration for four machines (a
 WSL dev environment, two VPSes and a home file server), managed from a single flake.
@@ -17,7 +17,7 @@ public and still rebuilds every host from a clean clone.
 | [`nixcraft`](docs/nixcraft.md) | Vultr VPS | Fabric Minecraft server with nightly world snapshots |
 | [`calliope`](docs/calliope.md) | Dell R730xd home server | 82 TiB raidz2 pool, NFS, Plex, \*arr stack, Immich, test Minecraft server |
 
-The servers track `nixos-26.05`; `nixnotdix` tracks `nixos-unstable`, with
+The servers track `nixos-26.11`; `nixnotdix` tracks `nixos-unstable`, with
 `home-manager` master and NixOS-WSL.
 
 ## Layout
