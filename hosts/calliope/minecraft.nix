@@ -16,7 +16,7 @@
 let
   # false parks it: no start at boot and no nightly backup timer. Everything
   # else stays declared; `systemctl start` still works for a one-off.
-  active = true;
+  active = false;
 
   serverName = "survival";
   dataDir    = "/srv/minecraft";
