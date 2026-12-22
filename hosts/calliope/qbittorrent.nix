@@ -55,6 +55,15 @@ let
   # switch. 996 is what it already holds, so pinning changes nothing on disk.
   qbtUid = 996;
 
+  # Global download cap, in Mbps. eno1 negotiates 1 Gbps and the ISP can fill
+  # it, so an uncapped grab (three season packs at once ran at ~900 Mbps on
+  # 2026-12-21) saturates the router's port into this host. Hundreds of peer
+  # connections then crowd out every LAN client's inbound packets: the
+  # Shield's direct-play stream lost its ACKs and progress reports for ~50 s
+  # and Plex dropped it, while WAN viewers carried on. 600 leaves roughly a
+  # third of the link free for Plex, the WebUI and everything else.
+  dlCapMbps = 600;
+
   # The mark WireGuard stamps on its own *encrypted* packets, set with
   # `wg set wg-qb fwmark` below, and the reason the kill switch has an
   # exemption for it.
@@ -183,6 +192,12 @@ in
         # libtorrent 2.0 defaults to mmap, which on ZFS double-caches every
         # piece in the page cache and the ARC.
         DiskIOType = "Posix";
+
+        # See dlCapMbps. qBittorrent takes KiB/s. Counting protocol overhead
+        # makes the cap track what actually crosses the wire (WireGuard's
+        # own few percent still come on top).
+        GlobalDLSpeedLimit      = dlCapMbps * 1000 * 1000 / 8 / 1024;
+        IncludeOverheadInLimits = true;
       };
       # UPnP/NAT-PMP is pointless here: the port is forwarded by TorGuard.
       Network.PortForwardingEnabled = false;

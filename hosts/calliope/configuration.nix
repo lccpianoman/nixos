@@ -72,6 +72,18 @@ in
   # caddy.nix carries a LAN-only guard rather than trusting DNS to hide it.
   networking.firewall.allowedTCPPorts = [ sshPort 80 443 ];
 
+  # Throughput history for after-the-fact diagnosis (`sar -n DEV`, `sar -d`,
+  # `sar -f /var/log/sa/saDD` for an earlier day). Every minute rather than
+  # the default ten, which would average a one-minute stall into nothing;
+  # -S DISK adds per-disk I/O to the default set. Added after a saturated
+  # link dropped LAN Plex playback with nothing on record to show it (see
+  # docs/calliope-media.md "Download cap").
+  services.sysstat = {
+    enable            = true;
+    collect-frequency = "*:*:00";
+    collect-args      = "-S DISK 1 1";
+  };
+
   # Set now rather than when the pool is adopted: ZFS stamps the importing
   # host's id into the pool, and changing it later turns a plain `zpool import`
   # into an import -f after a rebuild and reboot. Inert until ZFS is enabled.

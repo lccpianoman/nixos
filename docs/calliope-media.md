@@ -149,6 +149,23 @@ Request the port as **both TCP and UDP** (TCP for the peer wire protocol, UDP
 for µTP and DHT), and re-request it after changing endpoints, since the
 forward is issued per server.
 
+### Download cap
+
+Downloads are capped at `dlCapMbps` (600) in `qbittorrent.nix`. `eno1` is a
+1 Gbps link and the ISP can fill it: on 2026-12-21 Sonarr grabbed three
+season packs at once, they ran at about 900 Mbps combined, and the router's
+port into calliope saturated. LAN clients lost their inbound packets behind
+the torrent traffic; the Shield's direct-play stream stalled for about 50 s
+and Plex dropped it, and the qBittorrent WebUI crawled from a phone, while
+remote Plex viewers were unaffected. The symptom to recognise: a LAN client's
+10-second `/:/timeline` reports stop, then arrive in a burst. sysstat
+records network and disk throughput every minute (`configuration.nix`), so
+`sar -n DEV -s HH:MM:00 -e HH:MM:00` shows whether `eno1` was near
+1 Gbps at the time; add `-f /var/log/sa/saDD` for an earlier day.
+
+Raise the cap only if the link gets faster. Don't remove it to speed up
+grabs: the cost is LAN playback.
+
 ### Configuration and access
 
 `qBittorrent.conf` is **fully declarative**: the module reinstalls it on
