@@ -1,7 +1,7 @@
 # nixcraft
 
 Vultr VPS (x86_64, QEMU/KVM, 8 GB / 3 vCPU) running a Fabric Minecraft
-server for version 26.2, managed by [nix-minecraft].
+server for version 26.4.1, managed by [nix-minecraft].
 
 ## Server
 
@@ -24,6 +24,14 @@ nix run github:Infinidoge/nix-minecraft#nix-modrinth-prefetch -- <versionId>
 
 Current mods: Fabric API, Carpet, Carpet Extra, Carpet TIS Addition, Servux,
 Lithium, FerriteCore, Krypton, spark.
+
+Carpet Extra is not from Modrinth: upstream stopped at 26.2, so it is the
+`vvcDaDa/carpet-extra-rebirth` fork's 26.4 build, pinned from GitHub by the
+SHA-256 digest GitHub publishes for the release asset. That fork's
+maintainer bars Claude and other Anthropic tools from the repository, so
+agents must not fetch, prefetch or review it; a person does any update to
+that pin. If it ever has to go, Servux already serves Litematica's Easy
+Place, which covers this world's `accurateBlockPlacement` rule.
 
 The JVM heap must never be paged out, so `vm.swappiness` is 10; swap exists
 only as an OOM backstop.
