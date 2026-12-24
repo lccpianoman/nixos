@@ -93,6 +93,15 @@ stdenv.mkDerivation (finalAttrs: {
     rm -rf build-tmp-* deps
     popd
 
+    # fs-capacitor buffers the audio through a temp file, and a read that hits
+    # EOF just as a write lands misses that write's event: it then stalls until
+    # the next one, or drops the last chunk if there is none. Read again
+    # whenever the writer is already ahead. Muse's tests hit this on calliope.
+    substituteInPlace node_modules/fs-capacitor/dist/index.js --replace-fail \
+      'if (this._writeStream._writableState.finished) {' \
+      'if (this._pos < this._writeStream._pos) { this._read(n); return; }
+            if (this._writeStream._writableState.finished) {'
+
     PRISMA_QUERY_ENGINE_LIBRARY=$PWD/engines/libquery_engine-cli.so.node \
     PRISMA_SCHEMA_ENGINE_BINARY=$PWD/engines/schema-engine \
       node_modules/.bin/prisma generate

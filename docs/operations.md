@@ -65,6 +65,7 @@ until it is removed by hand, so re-check every row after a flake update.
 | Standing On Air mod | `hosts/calliope/minecraft.nix` (`mods.standing-on-air`) | calliope moves to MC 26.4 or later. Mojang fixed MC-311727 (26.3 checks support blocks before applying player movement) in 26.4 Snapshot 1, but the fix never reached 26.3 |
 | ixgbe BiDi SFP patch | `hosts/calliope/ixgbe-bidi.{nix,patch}` | upstream `ixgbe` accepts 1000BASE-BX modules whose SFF-8472 byte 6 is blank (currently it requires the `BASEBX10` bit *and* `bitrate_nominal == 0xD`) |
 | Muse patch | `hosts/calliope/muse/spotify-and-search.patch` | upstream Muse reads playlists from `/playlists/{id}/items` ([#1328](https://github.com/museofficial/muse/issues/1328)) and no longer needs an API search per track. A Muse update that moves this code fails the build |
+| Muse `fs-capacitor` fix | `hosts/calliope/muse/package.nix` (`substituteInPlace`) | `fs-capacitor` re-reads when a write lands during a read that hit EOF. Without it about 1 in 50 single writes stalls on calliope, which fails Muse's own tests |
 | Muse Prisma engines | `hosts/calliope/muse/package.nix` (two commits) | Never; they must match `@prisma/engines-version` in Muse's `yarn.lock`, so check them when bumping Muse |
 | Caddy `withPlugins` hash | `hosts/calliope/caddy.nix` | Never; it is a vendor hash, not a version pin. A flake update that moves Caddy or the cloudflare plugin fails the build with the replacement hash in the error |
 
