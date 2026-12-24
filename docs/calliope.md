@@ -20,6 +20,7 @@ The host is split into one module per concern under `hosts/calliope/`:
 | `zfs.nix`, `nfs.nix` | The `storage` pool and its export; see [Storage](calliope-storage.md) |
 | `fans.nix` + `fans/` | iDRAC fan control and temperatures |
 | `minecraft.nix` | Test Fabric server, public on 25565; see [Minecraft](#minecraft) |
+| `muse.nix` + `muse/` | Discord music bot; see [Music bot](#music-bot) |
 | `caddy.nix`, `plex.nix`, `qbittorrent.nix`, `prowlarr.nix`, `radarr.nix`, `sonarr.nix`, `recyclarr.nix`, `seerr.nix`, `immich.nix`, `dashboard.nix` | The media stack; see [Media services](calliope-media.md) |
 
 Claude Code and the GitHub Copilot CLI are installed so this repo can be
@@ -169,6 +170,47 @@ Pre-generate before anyone explores, then measure before tuning:
 chunky radius 5000
 chunky start
 spark profiler start      # ... play ...  spark profiler stop
+```
+
+## Music bot
+
+`hosts/calliope/muse.nix` runs [Muse](https://github.com/museofficial/muse)
+for one private Discord server, as the bot "jukeluke's JukeBox". It only makes
+outbound connections: no port, no Caddy vhost.
+
+Spotify links are looked up through Spotify's API and played from the matching
+YouTube video, because Spotify's developer policy forbids playing one stream
+to several listeners. Private playlists and ones Spotify makes itself (Discover
+Weekly and the like) cannot be read; artist links play search results rather
+than the artist's real top tracks.
+
+It is here and not on nixcraft because YouTube answers most requests from
+Vultr's addresses with "Sign in to confirm you're not a bot". The home address
+works without cookies. If that ever changes, Muse takes a cookie file through
+`YT_DLP_COOKIES_PATH`.
+
+The package is built from source in `hosts/calliope/muse/` with one patch,
+`spotify-and-search.patch`:
+
+- Playlists use Spotify's `/playlists/{id}/items`; upstream still calls
+  `/tracks`, which returns 403 for personal apps.
+- Artists use search, because the top-tracks endpoint returns 403 too.
+- YouTube searches go through `yt-dlp`, since the YouTube Data API allows 100
+  a day and a playlist costs one per track. The API is still used for video
+  details and as the fallback.
+
+`/play` takes any URL, so the unit's `IPAddressDeny` keeps it away from the LAN
+and the localhost services. Don't remove it.
+
+Settings such as volume, queue limits and how long it lingers are per server,
+through `/config` in Discord. State and the 10 GB audio cache are in
+`/var/lib/muse`; the queue does not survive a restart.
+
+When songs stop playing, YouTube has usually changed something and `yt-dlp`
+needs updating: `nix flake update nixpkgs`, then rebuild.
+
+```bash
+journalctl -u muse -f        # also prints the invite link at start
 ```
 
 ## Installation

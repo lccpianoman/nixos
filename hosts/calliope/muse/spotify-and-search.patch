@@ -1,0 +1,180 @@
+diff --git a/src/services/spotify-api.ts b/src/services/spotify-api.ts
+index fdc5b21..e1ea976 100644
+--- a/src/services/spotify-api.ts
++++ b/src/services/spotify-api.ts
+@@ -2,6 +2,7 @@ import {URL} from 'url';
+ import {inject, injectable} from 'inversify';
+ import * as spotifyURI from 'spotify-uri';
+ import Spotify from 'spotify-web-api-node';
++import got from 'got';
+ import {TYPES} from '../types.js';
+ import ThirdParty from './third-party.js';
+ import shuffle from 'array-shuffle';
+@@ -12,6 +13,12 @@ export interface SpotifyTrack {
+   artist: string;
+ }
+ 
++interface PlaylistItemsPage {
++  // Null for tracks Spotify has removed; episodes have no artists.
++  items: Array<{item: (SpotifyApi.TrackObjectSimplified & {type: string}) | null}>;
++  next: string | null;
++}
++
+ @injectable()
+ export default class {
+   private readonly spotify: Spotify;
+@@ -44,22 +51,10 @@ export default class {
+   async getPlaylist(url: string, playlistLimit: number): Promise<[SpotifyTrack[], QueuedPlaylist]> {
+     const uri = spotifyURI.parse(url) as spotifyURI.Playlist;
+ 
+-    let [{body: playlistResponse}, {body: tracksResponse}] = await Promise.all([this.spotify.getPlaylist(uri.id), this.spotify.getPlaylistTracks(uri.id, {limit: 50})]);
+-
+-    const items = tracksResponse.items.map(playlistItem => playlistItem.track);
++    const [{body: playlistResponse}, items] = await Promise.all([this.spotify.getPlaylist(uri.id), this.getPlaylistItems(uri.id)]);
+     const playlist = {title: playlistResponse.name, source: playlistResponse.href};
+ 
+-    while (tracksResponse.next) {
+-      // eslint-disable-next-line no-await-in-loop
+-      ({body: tracksResponse} = await this.spotify.getPlaylistTracks(uri.id, {
+-        limit: parseInt(new URL(tracksResponse.next).searchParams.get('limit') ?? '50', 10),
+-        offset: parseInt(new URL(tracksResponse.next).searchParams.get('offset') ?? '0', 10),
+-      }));
+-
+-      items.push(...tracksResponse.items.map(playlistItem => playlistItem.track));
+-    }
+-
+-    const tracks = this.limitTracks(items.filter(i => i !== null) as SpotifyApi.TrackObjectSimplified[], playlistLimit).map(this.toSpotifyTrack);
++    const tracks = this.limitTracks(items, playlistLimit).map(this.toSpotifyTrack);
+ 
+     return [tracks, playlist];
+   }
+@@ -73,9 +68,44 @@ export default class {
+ 
+   async getArtist(url: string, playlistLimit: number): Promise<SpotifyTrack[]> {
+     const uri = spotifyURI.parse(url) as spotifyURI.Artist;
+-    const {body} = await this.spotify.getArtistTopTracks(uri.id, 'US');
++    const {body: artist} = await this.spotify.getArtist(uri.id);
++
++    // Spotify no longer serves an artist's top tracks to personal apps, so
++    // approximate them with search, which caps each page at 10 results.
++    const pages = await Promise.all([0, 10, 20].map(async offset => this.spotify.searchTracks(`artist:"${artist.name}"`, {limit: 10, offset, market: 'US'})));
++    const tracksByName = new Map<string, SpotifyApi.TrackObjectSimplified>();
++
++    for (const track of pages.flatMap(({body}) => body.tracks?.items ?? [])) {
++      if (track.artists.some(({id}) => id === uri.id) && !tracksByName.has(track.name)) {
++        tracksByName.set(track.name, track);
++      }
++    }
++
++    return this.limitTracks([...tracksByName.values()], playlistLimit).map(this.toSpotifyTrack);
++  }
++
++  // Spotify replaced /playlists/{id}/tracks with /items, which
++  // spotify-web-api-node does not know about.
++  private async getPlaylistItems(id: string): Promise<SpotifyApi.TrackObjectSimplified[]> {
++    const tracks: SpotifyApi.TrackObjectSimplified[] = [];
++    let url: string | null = `https://api.spotify.com/v1/playlists/${id}/items?limit=50`;
++
++    while (url) {
++      // eslint-disable-next-line no-await-in-loop
++      const page: PlaylistItemsPage = await got(url, {
++        headers: {Authorization: `Bearer ${this.spotify.getAccessToken() ?? ''}`},
++      }).json();
++
++      for (const {item} of page.items) {
++        if (item?.type === 'track') {
++          tracks.push(item);
++        }
++      }
++
++      url = page.next;
++    }
+ 
+-    return this.limitTracks(body.tracks, playlistLimit).map(this.toSpotifyTrack);
++    return tracks;
+   }
+ 
+   private toSpotifyTrack(track: SpotifyApi.TrackObjectSimplified): SpotifyTrack {
+diff --git a/src/services/youtube-api.ts b/src/services/youtube-api.ts
+index ea834cc..7915b45 100644
+--- a/src/services/youtube-api.ts
++++ b/src/services/youtube-api.ts
+@@ -9,6 +9,8 @@ import KeyValueCacheProvider from './key-value-cache.js';
+ import {ONE_HOUR_IN_SECONDS, ONE_MINUTE_IN_SECONDS} from '../utils/constants.js';
+ import {parseTime} from '../utils/time.js';
+ import getYouTubeID from 'get-youtube-id';
++import debug from '../utils/debug.js';
++import {searchYouTube} from '../utils/yt-dlp.js';
+ import {buildAudioFallbackQuery, rankAudioFallbackCandidates} from '../utils/youtube-audio-fallback.js';
+ 
+ interface VideoDetailsResponse {
+@@ -71,6 +73,7 @@ export default class {
+   private readonly cache: KeyValueCacheProvider;
+   private readonly got: Got;
+   private readonly videoDetailsLimit = pLimit(3);
++  private readonly searchLimit = pLimit(6);
+ 
+   constructor(@inject(TYPES.Config) config: Config, @inject(TYPES.KeyValueCache) cache: KeyValueCacheProvider) {
+     this.youtubeKey = config.YOUTUBE_API_KEY;
+@@ -324,6 +327,25 @@ export default class {
+     return chapters;
+   }
+ 
++  // The Data API allows only 100 searches a day, and a Spotify playlist costs
++  // one per track, so search with yt-dlp and keep the API for when that fails
++  // or when a category filter is needed.
++  private async fetchSearchResults(query: string, params: {searchParams: Record<string, string>}, apiOnly: boolean): Promise<SearchResponse> {
++    if (!apiOnly) {
++      try {
++        const ids = await this.searchLimit(async () => searchYouTube(query, 10));
++
++        if (ids.length > 0) {
++          return {items: ids.map(videoId => ({id: {videoId}}))};
++        }
++      } catch (error: unknown) {
++        debug('yt-dlp search failed, falling back to the YouTube API: %O', error);
++      }
++    }
++
++    return this.got('search', params).json();
++  }
++
+   private async searchVideoIDs(query: string, options: {videoCategoryId?: string} = {}): Promise<string[]> {
+     const searchParams: Record<string, string> = {
+       part: 'snippet',
+@@ -338,7 +360,7 @@ export default class {
+ 
+     const params = {searchParams};
+     const {items} = await this.cache.wrap(
+-      async () => this.got('search', params).json() as Promise<SearchResponse>,
++      async () => this.fetchSearchResults(query, params, Boolean(options.videoCategoryId)),
+       params,
+       {
+         expiresIn: ONE_HOUR_IN_SECONDS,
+diff --git a/src/utils/yt-dlp.ts b/src/utils/yt-dlp.ts
+index bd6b784..6794d72 100644
+--- a/src/utils/yt-dlp.ts
++++ b/src/utils/yt-dlp.ts
+@@ -394,6 +394,22 @@ const toMediaSource = (response: YtDlpResponse): YtDlpMediaSource => {
+   };
+ };
+ 
++export const searchYouTube = async (query: string, limit: number): Promise<string[]> => {
++  const {stdout} = await execa(getExecutable(), [
++    '--flat-playlist',
++    '--print',
++    'id',
++    '--no-warnings',
++    '--no-cache-dir',
++    '--',
++    `ytsearch${limit}:${query}`,
++  ], {
++    timeout: YT_DLP_EXTRACT_TIMEOUT_MS,
++  });
++
++  return stdout.split('\n').map(id => id.trim()).filter(id => id.length === 11);
++};
++
+ export const getYouTubeMediaSource = async (videoIdOrUrl: string): Promise<YtDlpMediaSource> => (
+   toMediaSource(await extractMedia(toYouTubeWatchUrl(videoIdOrUrl)))
+ );

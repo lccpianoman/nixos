@@ -27,6 +27,8 @@ in
     ./seerr.nix
     ./immich.nix
     ./dashboard.nix
+    # Discord music bot; see docs/calliope.md. Outbound only.
+    ./muse.nix
     # Test Fabric server, public on 25565 (raw TCP, not via Caddy); see
     # docs/calliope.md.
     ./minecraft.nix

@@ -13,7 +13,7 @@
 | `nixnotdix` | NixOS-WSL dev environment on the Windows desktop (nixos-unstable, home-manager; old bare-metal desktop config is on the `nixnotdix-desktop` branch) |
 | `nixvps` | Linode VPS (Vaultwarden behind Caddy) |
 | `nixcraft` | Vultr VPS (Minecraft server) |
-| `calliope` | Dell R730xd home file server (fibre-only, patched ixgbe, 12-disk raidz2 `storage` pool, media stack behind Caddy, public test Minecraft server; see `docs/calliope-media.md`) |
+| `calliope` | Dell R730xd home file server (fibre-only, patched ixgbe, 12-disk raidz2 `storage` pool, media stack behind Caddy, public test Minecraft server, Discord music bot; see `docs/calliope-media.md`) |
 
 ## Repo layout (high-level)
 ```text
@@ -139,6 +139,11 @@ nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs
   inbound Seerr via asymmetric routing; the second makes wg-quick run
   `resolvconf -x` and replace the whole host's resolvers. Never "fix" a
   qBittorrent connectivity problem by restoring either one.
+- `calliope`'s Discord music bot (`hosts/calliope/muse.nix`, package in
+  `hosts/calliope/muse/`) MUST keep its `IPAddressDeny`: `/play` hands any URL
+  to ffmpeg, which would otherwise reach the LAN and the localhost services.
+  Don't move it to nixcraft; YouTube blocks Vultr's addresses. See
+  `docs/calliope.md` "Music bot".
 - `caddy.nix` on calliope pins a `withPlugins` vendor hash; a flake update
   that moves Caddy or the cloudflare plugin fails the build with the
   replacement hash in the error. The two `secrets/calliope/*` files were

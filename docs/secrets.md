@@ -61,6 +61,7 @@ material is ever placed on a host by hand. Recipients are declared in
 | `secrets/calliope/wg-qb.conf` | calliope | `/run/secrets/wg-qb.conf` |
 | `secrets/calliope/radarr.yaml` | calliope | `/run/secrets/radarr-api-key` (bare key, for Recyclarr); templated into `/run/secrets/rendered/radarr.env` for Radarr |
 | `secrets/calliope/sonarr.yaml` | calliope | `/run/secrets/sonarr-api-key` (bare key, for Recyclarr); templated into `/run/secrets/rendered/sonarr.env` for Sonarr |
+| `secrets/calliope/muse.env` | calliope | `/run/secrets/muse.env` (Discord, Spotify and YouTube keys for the music bot) |
 
 `.env` secrets use sops' `dotenv` format, so variable *names* stay readable
 in git and only values are encrypted. They are mounted whole (`key = ""`) so
