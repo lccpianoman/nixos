@@ -61,7 +61,7 @@ run a pack's `uninstall` function to update it: that deletes its scores.
 
 Minecraft has no stat for total blocks mined, so
 `minecraft-blocks-mined-survival.timer` sums each whitelisted player's stats
-file every hour into the `blocks_mined` objective
+file every 15 minutes into the `blocks_mined` objective
 (`hosts/nixcraft/minecraft/blocks-mined.nix`). To show it in game:
 
 ```

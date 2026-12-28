@@ -90,8 +90,8 @@ in
   };
 
   systemd.timers."minecraft-blocks-mined-${serverName}" = {
-    description = "Hourly ${serverName} blocks mined update";
+    description = "Update ${serverName} blocks mined every 15 minutes";
     wantedBy = [ "timers.target" ];
-    timerConfig.OnCalendar = "hourly";
+    timerConfig.OnCalendar = "*:0/15";
   };
 }
