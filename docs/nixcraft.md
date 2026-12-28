@@ -49,6 +49,33 @@ Detach with `Ctrl-b d`. Stop the server with
 `luke` is in the `minecraft` group so the socket and the server files are
 usable without sudo.
 
+### Datapacks
+
+Installed by hand in `world/datapacks`, not managed by Nix: Vanilla Tweaks'
+afk display, anti enderman grief, track raw statistics and track statistics.
+After a Minecraft update, download the matching builds from
+[vanillatweaks.net], replace the zips and run `reload` in the console. Never
+run a pack's `uninstall` function to update it: that deletes its scores.
+
+### Blocks mined scoreboard
+
+Minecraft has no stat for total blocks mined, so
+`minecraft-blocks-mined-survival.timer` sums each whitelisted player's stats
+file every hour into the `blocks_mined` objective
+(`hosts/nixcraft/minecraft/blocks-mined.nix`). To show it in game:
+
+```
+/scoreboard objectives setdisplay sidebar blocks_mined
+```
+
+It only sends scores that changed since its last run. After restoring a
+backup or removing the objective, make it resend everything:
+
+```bash
+sudo rm /var/lib/minecraft-blocks-mined/sent
+sudo systemctl start minecraft-blocks-mined-survival
+```
+
 ### World backups
 
 `minecraft-backup-survival.timer` runs nightly at 04:00 (±10 min), pausing
@@ -93,3 +120,4 @@ break.
 
 [nix-minecraft]: https://github.com/Infinidoge/nix-minecraft
 [nixos-anywhere]: https://github.com/nix-community/nixos-anywhere
+[vanillatweaks.net]: https://vanillatweaks.net
