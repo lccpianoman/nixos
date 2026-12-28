@@ -57,19 +57,24 @@ After a Minecraft update, download the matching builds from
 [vanillatweaks.net], replace the zips and run `reload` in the console. Never
 run a pack's `uninstall` function to update it: that deletes its scores.
 
-### Blocks mined scoreboard
+### Blocks mined and playtime scoreboards
 
-Minecraft has no stat for total blocks mined, so
-`minecraft-blocks-mined-survival.timer` sums each whitelisted player's stats
-file every 15 minutes into the `blocks_mined` objective
-(`hosts/nixcraft/minecraft/blocks-mined.nix`). To show it in game:
+`minecraft-blocks-mined-survival.timer` reads each whitelisted player's stats
+file every 15 minutes (`hosts/nixcraft/minecraft/blocks-mined.nix`) and sets:
+
+| Objective | Why not a normal stat |
+|---|---|
+| `blocks_mined` | Minecraft counts mined blocks per type, with no total |
+| `playtime_hours` | the datapacks' playtime scores miss time from before they first saw a player |
+
+To show one in game (`list` instead of `sidebar` for the Tab list):
 
 ```
-/scoreboard objectives setdisplay sidebar blocks_mined
+/scoreboard objectives setdisplay sidebar playtime_hours
 ```
 
 It only sends scores that changed since its last run. After restoring a
-backup or removing the objective, make it resend everything:
+backup or removing an objective, make it resend everything:
 
 ```bash
 sudo rm /var/lib/minecraft-blocks-mined/sent
