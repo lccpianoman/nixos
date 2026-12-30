@@ -1,19 +1,53 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   serverName = "survival";
   serverDir = "/srv/minecraft/${serverName}";
   consoleSocket =
     config.services.minecraft-servers.managementSystem.tmux.socketPath serverName;
+
+  # Scoreboard objectives, in the order the jq program in the script prints them.
+  boards = [
+    # Minecraft only counts these per block type, with no total.
+    { name = "blocks_mined"; title = "Blocks Mined"; }
+    # The datapacks' playtime scores only count from when they first saw a
+    # player, so they fall short of the real total.
+    { name = "playtime_hours"; title = "Playtime (hours)"; }
+    # Walking, sprinting and crouching are separate stats. Wading, swimming and
+    # climbing are left out on purpose.
+    { name = "foot_km"; title = "Distance on Foot (km)"; }
+    # There is no "placed" stat, only "used" per item, which for a block's item
+    # means placing it.
+    { name = "blocks_placed"; title = "Blocks Placed"; }
+  ];
+
+  # Which items are blocks, read from the server jar so new blocks are picked up
+  # with each Minecraft update: an item that places a block shares its name.
+  mcVersion = lib.head (lib.splitString "-fabric-"
+    config.services.minecraft-servers.servers.${serverName}.package.version);
+  serverJar =
+    pkgs.vanillaServers."vanilla-${lib.replaceStrings [ "." ] [ "_" ] mcVersion}".src;
+  blockItems = pkgs.runCommand "minecraft-block-items-${mcVersion}.json" {
+    nativeBuildInputs = with pkgs; [ unzip jq ];
+  } ''
+    unzip -p ${serverJar} META-INF/versions/${mcVersion}/server-${mcVersion}.jar > server.jar
+    unzip -p server.jar assets/minecraft/lang/en_us.json > lang.json
+    # Added by hand: items whose block has a different name. Carrots, potatoes
+    # and berries are left out, since eating one counts as using it too. The
+    # wheat block is only ever placed as seeds; the wheat item is not a block.
+    jq '
+      [keys[] | select(test("^block\\.minecraft\\.[a-z0-9_]+$")) | ltrimstr("block.minecraft.")]
+      - ["wheat"]
+      + ["redstone", "string", "cocoa_beans", "wheat_seeds", "beetroot_seeds",
+         "melon_seeds", "pumpkin_seeds", "torchflower_seeds", "pitcher_pod"]
+      | map({ key: ("minecraft:" + .), value: true }) | from_entries
+    ' lang.json > $out
+    # An empty list would silently zero every score.
+    jq -e 'length > 500 and has("minecraft:stone")' $out > /dev/null
+  '';
 in
 {
-  # Three scoreboard objectives computed from each player's stats file:
-  #   blocks_mined    Minecraft only counts these per block type, with no total.
-  #   playtime_hours  The datapacks' playtime scores only count from when they
-  #                   first saw a player, so they fall short of the real total.
-  #   foot_km         Walking, sprinting and crouching are separate stats. Wading,
-  #                   swimming and climbing are left out on purpose.
-  # Show one in game with:
+  # Scoreboard objectives computed from each player's stats file. Show one with:
   #   /scoreboard objectives setdisplay sidebar blocks_mined
   systemd.services."minecraft-blocks-mined-${serverName}" = {
     description = "Update the ${serverName} stats file scoreboards";
@@ -32,9 +66,9 @@ in
       set -euo pipefail
 
       cd ${serverDir}
-      # What the last run sent, as "uuid name mined hours km" lines. Delete it
+      # What the last run sent: "uuid name", then one score per board. Delete it
       # to resend every score, e.g. after restoring a backup or removing an
-      # objective.
+      # objective. A board added since then has no old score, so it is sent.
       sent="$STATE_DIRECTORY/sent"
 
       if ! tmux -S ${consoleSocket} has-session 2>/dev/null; then
@@ -47,13 +81,13 @@ in
         sleep 0.1
       }
 
-      declare -A old_name old_mined old_hours old_km
+      boards=(${lib.concatMapStringsSep " " (b: b.name) boards})
+
+      declare -A old_name old_scores
       if [ -f "$sent" ]; then
-        while read -r uuid name mined hours km; do
+        while read -r uuid name scores; do
           old_name[$uuid]="$name"
-          old_mined[$uuid]="$mined"
-          old_hours[$uuid]="$hours"
-          old_km[$uuid]="$km"
+          old_scores[$uuid]="$scores"
         done < "$sent"
       fi
 
@@ -71,45 +105,43 @@ in
       ' whitelist.json)"
 
       # Harmless errors in the console if they already exist.
-      console 'scoreboard objectives add blocks_mined dummy "Blocks Mined"'
-      console 'scoreboard objectives add playtime_hours dummy "Playtime (hours)"'
-      console 'scoreboard objectives add foot_km dummy "Distance on Foot (km)"'
+      ${lib.concatMapStringsSep "\n      " (b:
+        "console 'scoreboard objectives add ${b.name} dummy \"${b.title}\"'") boards}
 
       : > "$sent.new"
       while read -r uuid name; do
         stats="world/players/stats/$uuid.json"
         [ -f "$stats" ] || continue
         # play_time is in ticks, 20 a second; distances are in centimetres.
-        read -r mined hours km <<< "$(jq -r '
+        scores="$(jq -r --slurpfile blocks ${blockItems} '
           (.stats["minecraft:custom"] // {}) as $custom
           | [
               ([.stats["minecraft:mined"] // {} | .[]] | add // 0),
               (($custom["minecraft:play_time"] // 0) / 72000 | floor),
               ([$custom["minecraft:walk_one_cm", "minecraft:sprint_one_cm", "minecraft:crouch_one_cm"] // 0]
-                | add / 100000 | floor)
+                | add / 100000 | floor),
+              ([.stats["minecraft:used"] // {} | to_entries[] | select($blocks[0][.key]) | .value] | add // 0)
             ]
           | join(" ")
         ' "$stats")"
 
         previous="''${old_name[$uuid]:-}"
-        if [ -n "$previous" ] && [ "$previous" != "$name" ]; then
-          console "scoreboard players reset $previous blocks_mined"
-          console "scoreboard players reset $previous playtime_hours"
-          console "scoreboard players reset $previous foot_km"
-        fi
+        renamed=
+        [ "$previous" = "$name" ] || renamed=1
+        read -ra new <<< "$scores"
+        read -ra old <<< "''${old_scores[$uuid]:-}"
 
-        # Operators see every console score change in chat, so skip no-ops.
-        if [ "$previous" != "$name" ] || [ "''${old_mined[$uuid]:-}" != "$mined" ]; then
-          console "scoreboard players set $name blocks_mined $mined"
-        fi
-        if [ "$previous" != "$name" ] || [ "''${old_hours[$uuid]:-}" != "$hours" ]; then
-          console "scoreboard players set $name playtime_hours $hours"
-        fi
-        if [ "$previous" != "$name" ] || [ "''${old_km[$uuid]:-}" != "$km" ]; then
-          console "scoreboard players set $name foot_km $km"
-        fi
+        for i in "''${!boards[@]}"; do
+          if [ -n "$previous" ] && [ -n "$renamed" ]; then
+            console "scoreboard players reset $previous ''${boards[i]}"
+          fi
+          # Operators see every console score change in chat, so skip no-ops.
+          if [ -n "$renamed" ] || [ "''${old[i]:-}" != "''${new[i]}" ]; then
+            console "scoreboard players set $name ''${boards[i]} ''${new[i]}"
+          fi
+        done
 
-        echo "$uuid $name $mined $hours $km" >> "$sent.new"
+        echo "$uuid $name $scores" >> "$sent.new"
       done <<< "$players"
 
       mv "$sent.new" "$sent"

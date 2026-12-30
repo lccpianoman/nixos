@@ -67,6 +67,7 @@ file every 15 minutes (`hosts/nixcraft/minecraft/blocks-mined.nix`) and sets:
 | `blocks_mined` | Minecraft counts mined blocks per type, with no total |
 | `playtime_hours` | the datapacks' playtime scores miss time from before they first saw a player |
 | `foot_km` | walking, sprinting and crouching are separate stats; wading, swimming and climbing are not counted |
+| `blocks_placed` | there is only "used" per item, so this sums the items that are blocks; carrots, potatoes and berries are not counted, since eating them counts as using them |
 
 To show one in game (`list` instead of `sidebar` for the Tab list):
 
