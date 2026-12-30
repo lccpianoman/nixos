@@ -14,6 +14,6 @@ rec {
   };
 
   operators = {
-    inherit (whitelist) ScoreSpy ScathaPro;
+    inherit (whitelist) ScoreSpy CasinoPro;
   };
 }
