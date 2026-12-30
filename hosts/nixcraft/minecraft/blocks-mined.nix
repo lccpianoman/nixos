@@ -7,14 +7,16 @@ let
     config.services.minecraft-servers.managementSystem.tmux.socketPath serverName;
 in
 {
-  # Two scoreboard objectives computed from each player's stats file:
+  # Three scoreboard objectives computed from each player's stats file:
   #   blocks_mined    Minecraft only counts these per block type, with no total.
   #   playtime_hours  The datapacks' playtime scores only count from when they
   #                   first saw a player, so they fall short of the real total.
+  #   foot_km         Walking, sprinting and crouching are separate stats. Wading,
+  #                   swimming and climbing are left out on purpose.
   # Show one in game with:
   #   /scoreboard objectives setdisplay sidebar blocks_mined
   systemd.services."minecraft-blocks-mined-${serverName}" = {
-    description = "Update the ${serverName} blocks mined and playtime scoreboards";
+    description = "Update the ${serverName} stats file scoreboards";
     after = [ "minecraft-server-${serverName}.service" ];
 
     serviceConfig = {
@@ -30,8 +32,9 @@ in
       set -euo pipefail
 
       cd ${serverDir}
-      # What the last run sent, as "uuid name mined hours" lines. Delete it to
-      # resend every score, e.g. after restoring a backup or removing an objective.
+      # What the last run sent, as "uuid name mined hours km" lines. Delete it
+      # to resend every score, e.g. after restoring a backup or removing an
+      # objective.
       sent="$STATE_DIRECTORY/sent"
 
       if ! tmux -S ${consoleSocket} has-session 2>/dev/null; then
@@ -44,12 +47,13 @@ in
         sleep 0.1
       }
 
-      declare -A old_name old_mined old_hours
+      declare -A old_name old_mined old_hours old_km
       if [ -f "$sent" ]; then
-        while read -r uuid name mined hours; do
+        while read -r uuid name mined hours km; do
           old_name[$uuid]="$name"
           old_mined[$uuid]="$mined"
           old_hours[$uuid]="$hours"
+          old_km[$uuid]="$km"
         done < "$sent"
       fi
 
@@ -69,17 +73,20 @@ in
       # Harmless errors in the console if they already exist.
       console 'scoreboard objectives add blocks_mined dummy "Blocks Mined"'
       console 'scoreboard objectives add playtime_hours dummy "Playtime (hours)"'
+      console 'scoreboard objectives add foot_km dummy "Distance on Foot (km)"'
 
       : > "$sent.new"
       while read -r uuid name; do
         stats="world/players/stats/$uuid.json"
         [ -f "$stats" ] || continue
-        # play_time is in ticks, 20 a second.
-        read -r mined hours <<< "$(jq -r '
-          .stats
+        # play_time is in ticks, 20 a second; distances are in centimetres.
+        read -r mined hours km <<< "$(jq -r '
+          (.stats["minecraft:custom"] // {}) as $custom
           | [
-              ([.["minecraft:mined"] // {} | .[]] | add // 0),
-              ((.["minecraft:custom"]["minecraft:play_time"] // 0) / 72000 | floor)
+              ([.stats["minecraft:mined"] // {} | .[]] | add // 0),
+              (($custom["minecraft:play_time"] // 0) / 72000 | floor),
+              ([$custom["minecraft:walk_one_cm", "minecraft:sprint_one_cm", "minecraft:crouch_one_cm"] // 0]
+                | add / 100000 | floor)
             ]
           | join(" ")
         ' "$stats")"
@@ -88,6 +95,7 @@ in
         if [ -n "$previous" ] && [ "$previous" != "$name" ]; then
           console "scoreboard players reset $previous blocks_mined"
           console "scoreboard players reset $previous playtime_hours"
+          console "scoreboard players reset $previous foot_km"
         fi
 
         # Operators see every console score change in chat, so skip no-ops.
@@ -97,8 +105,11 @@ in
         if [ "$previous" != "$name" ] || [ "''${old_hours[$uuid]:-}" != "$hours" ]; then
           console "scoreboard players set $name playtime_hours $hours"
         fi
+        if [ "$previous" != "$name" ] || [ "''${old_km[$uuid]:-}" != "$km" ]; then
+          console "scoreboard players set $name foot_km $km"
+        fi
 
-        echo "$uuid $name $mined $hours" >> "$sent.new"
+        echo "$uuid $name $mined $hours $km" >> "$sent.new"
       done <<< "$players"
 
       mv "$sent.new" "$sent"
@@ -106,7 +117,7 @@ in
   };
 
   systemd.timers."minecraft-blocks-mined-${serverName}" = {
-    description = "Update ${serverName} blocks mined and playtime every 15 minutes";
+    description = "Update ${serverName} stats file scoreboards every 15 minutes";
     wantedBy = [ "timers.target" ];
     timerConfig.OnCalendar = "*:0/15";
   };

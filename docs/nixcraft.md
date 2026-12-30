@@ -57,7 +57,7 @@ After a Minecraft update, download the matching builds from
 [vanillatweaks.net], replace the zips and run `reload` in the console. Never
 run a pack's `uninstall` function to update it: that deletes its scores.
 
-### Blocks mined and playtime scoreboards
+### Scoreboards from the stats files
 
 `minecraft-blocks-mined-survival.timer` reads each whitelisted player's stats
 file every 15 minutes (`hosts/nixcraft/minecraft/blocks-mined.nix`) and sets:
@@ -66,6 +66,7 @@ file every 15 minutes (`hosts/nixcraft/minecraft/blocks-mined.nix`) and sets:
 |---|---|
 | `blocks_mined` | Minecraft counts mined blocks per type, with no total |
 | `playtime_hours` | the datapacks' playtime scores miss time from before they first saw a player |
+| `foot_km` | walking, sprinting and crouching are separate stats; wading, swimming and climbing are not counted |
 
 To show one in game (`list` instead of `sidebar` for the Tab list):
 
