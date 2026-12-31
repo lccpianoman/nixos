@@ -49,3 +49,8 @@ minecraft host='nixcraft' server='survival':
   @echo "Detach safely with Ctrl-b then d (do NOT run 'stop' unless you mean to stop the server)."
   @sleep 3
   ssh -t {{host}} "if [ -S /run/minecraft/{{server}}.sock ]; then tmux -S /run/minecraft/{{server}}.sock attach; else echo 'No console socket at /run/minecraft/{{server}}.sock (is minecraft-server-{{server}} running?)'; exit 1; fi"
+
+# Copy the live leaderboards to the server and reload them. No restart needed.
+leaderboards host='nixcraft' server='survival':
+  scp -q hosts/nixcraft/minecraft/leaderboards.sc {{host}}:/srv/minecraft/{{server}}/world/scripts/leaderboards.sc
+  ssh {{host}} "tmux -S /run/minecraft/{{server}}.sock send-keys C-u 'script load leaderboards' Enter; sleep 3; grep -i leaderboards /srv/minecraft/{{server}}/logs/latest.log | tail -n 2"

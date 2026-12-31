@@ -107,6 +107,11 @@ nix eval --impure --expr 'let f = builtins.getFlake (toString ./.); p = f.inputs
   networking mode). WSL cannot send from a privileged port, so removing
   either side makes the mount fail with "Operation not permitted". Don't widen
   `insecure` to the rest of the LAN. Details in `docs/nixnotdix.md` "Network".
+- `nixcraft`'s custom scoreboards are a Carpet script,
+  `hosts/nixcraft/minecraft/leaderboards.sc`, deployed with `just leaderboards`
+  and deliberately not through Nix: nix-minecraft's `symlinks`/`files` are part
+  of the server unit, so managing it there would restart the server on every
+  edit. See `docs/nixcraft.md` "Live leaderboards".
 - `nixnotdix` uses home-manager; `nixvps`, `nixcraft` and `calliope` are
   NixOS-only.
 - `calliope`'s media services (`hosts/calliope/{caddy,plex,qbittorrent,

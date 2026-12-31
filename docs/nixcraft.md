@@ -57,17 +57,17 @@ After a Minecraft update, download the matching builds from
 [vanillatweaks.net], replace the zips and run `reload` in the console. Never
 run a pack's `uninstall` function to update it: that deletes its scores.
 
-### Scoreboards from the stats files
+### Live leaderboards
 
-`minecraft-blocks-mined-survival.timer` reads each whitelisted player's stats
-file every 15 minutes (`hosts/nixcraft/minecraft/blocks-mined.nix`) and sets:
+`hosts/nixcraft/minecraft/leaderboards.sc` is a Carpet (Scarpet) app that keeps
+these objectives up to date as players play:
 
 | Objective | Why not a normal stat |
 |---|---|
 | `blocks_mined` | Minecraft counts mined blocks per type, with no total |
+| `blocks_placed` | there is only "used" per item, so this sums the items that are blocks; carrots, potatoes and berries are not counted, since eating them counts as using them |
 | `playtime_hours` | the datapacks' playtime scores miss time from before they first saw a player |
 | `foot_km` | walking, sprinting and crouching are separate stats; wading, swimming and climbing are not counted |
-| `blocks_placed` | there is only "used" per item, so this sums the items that are blocks; carrots, potatoes and berries are not counted, since eating them counts as using them |
 
 To show one in game (`list` instead of `sidebar` for the Tab list):
 
@@ -75,13 +75,20 @@ To show one in game (`list` instead of `sidebar` for the Tab list):
 /scoreboard objectives setdisplay sidebar playtime_hours
 ```
 
-It only sends scores that changed since its last run. After restoring a
-backup or removing an objective, make it resend everything:
+To change or add a board, edit the file and run this from nixnotdix:
 
 ```bash
-sudo rm /var/lib/minecraft-blocks-mined/sent
-sudo systemctl start minecraft-blocks-mined-survival
+just leaderboards
 ```
+
+That copies it to `world/scripts` and reloads it, with no rebuild or server
+restart. It is kept out of Nix for that reason: nix-minecraft's `symlinks` and
+`files` are part of the server's unit, so changing one restarts the server.
+
+Each player's scores are recounted from their own stats when they join, so the
+boards correct themselves after a crash or a restored backup. Bots spawned with
+`/player` are ignored. The app needs Carpet, so after a Minecraft update check
+that the server log says `App leaderboards loaded`.
 
 ### World backups
 
