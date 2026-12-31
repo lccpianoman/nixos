@@ -29,26 +29,42 @@ put(global_placeable, null,
   'extend');
 
 // objective -> [title, stat category, stats to add up, divisor]
+// Names and titles say what is counted, like 'Obsidian Mined'.
 global_sums = {
   'blocks_mined' -> ['Blocks Mined', 'mined', block_list(), 1],
   'blocks_placed' -> ['Blocks Placed', 'used', global_placeable, 1],
+  'items_crafted' -> ['Items Crafted', 'crafted', items('.'), 1],
+  'items_dropped' -> ['Items Dropped', 'dropped', items('.'), 1],
+
   // Wading, swimming and climbing are left out on purpose.
   'foot_km' -> ['Distance on Foot (km)', 'custom',
     ['walk_one_cm', 'sprint_one_cm', 'crouch_one_cm'], 100000],
-  'litterbug' -> ['Litterbug (items dropped)', 'dropped', items('.'), 1],
-  'rage_quits' -> ['Rage Quits', 'custom', ['leave_game'], 1],
-  'button_masher' -> ['Button Masher (buttons placed)', 'used', items('_button$'), 1],
-  'firefighter' -> ['Firefighter (fires put out)', 'mined', ['fire', 'soul_fire'], 1],
-  'dirt_goblin' -> ['Dirt Goblin (dirt placed)', 'used', ['dirt', 'grass_block'], 1],
-  'desperate_times' -> ['Desperate Times (rotten flesh eaten)', 'used', ['rotten_flesh'], 1],
-  'toot_toot' -> ['Toot Toot (goat horns blown)', 'used', ['goat_horn'], 1],
-  'items_crafted' -> ['Items Crafted', 'crafted', items('.'), 1],
-  'rocket_fuel' -> ['Rocket Fuel (rockets used)', 'used', ['firework_rocket'], 1],
-  'demolition' -> ['Demolition (TNT placed)', 'used', ['tnt'], 1],
-  'lumberjack_jr' -> ['Lumberjack Jr. (saplings planted)', 'used', items('_sapling$'), 1],
-  'good_nights_sleep' -> ['Good Night\'s Sleep', 'custom', ['sleep_in_bed', 'sleep_in_straw_bed'], 1],
+  'underwater_km' -> ['Distance Walked Underwater (km)', 'custom', ['walk_under_water_one_cm'], 100000],
+  'boat_km' -> ['Distance by Boat (km)', 'custom', ['boat_one_cm'], 100000],
+  'happy_ghast_km' -> ['Distance by Happy Ghast (km)', 'custom', ['happy_ghast_one_cm'], 100000],
+
+  'buttons_placed' -> ['Buttons Placed', 'used', items('_button$'), 1],
+  'dirt_placed' -> ['Dirt and Grass Placed', 'used', ['dirt', 'grass_block'], 1],
+  'tnt_placed' -> ['TNT Placed', 'used', ['tnt'], 1],
+  'saplings_planted' -> ['Saplings Planted', 'used', items('_sapling$'), 1],
+  'fires_put_out' -> ['Fires Put Out', 'mined', ['fire', 'soul_fire'], 1],
+  'bee_nests_broken' -> ['Bee Nests and Hives Broken', 'mined', ['bee_nest', 'beehive'], 1],
+  'lecterns_broken' -> ['Lecterns Broken', 'mined', ['lectern'], 1],
+
+  'rockets_used' -> ['Rockets Used', 'used', ['firework_rocket'], 1],
+  'goat_horns_blown' -> ['Goat Horns Blown', 'used', ['goat_horn'], 1],
+  'rotten_flesh_eaten' -> ['Rotten Flesh Eaten', 'used', ['rotten_flesh'], 1],
+  'stone_tool_uses' -> ['Stone Tool Uses', 'used', items('^stone_(pickaxe|axe|shovel|sword|hoe|spear)$'), 1],
+  'gold_tool_uses' -> ['Gold Tool Uses', 'used', items('^golden_(pickaxe|axe|shovel|sword|hoe|spear)$'), 1],
+  // Putting one on by right-clicking it counts as using it.
+  'elytra_swaps' -> ['Elytra and Chestplate Swaps', 'used', items('(^elytra|_chestplate)$'), 1],
+
+  'poppies_picked_up' -> ['Poppies Picked Up', 'picked_up', ['poppy'], 1],
+  'bells_rung' -> ['Bells Rung', 'custom', ['bell_ring'], 1],
+  'times_slept' -> ['Times Slept', 'custom', ['sleep_in_bed', 'sleep_in_straw_bed'], 1],
+  'times_left' -> ['Times Left the Server', 'custom', ['leave_game'], 1],
   // Counted in tenths of a health point, and a heart is two points.
-  'human_shield' -> ['Human Shield (hearts blocked)', 'custom', ['damage_blocked_by_shield'], 20]
+  'hearts_blocked' -> ['Hearts Blocked by Shield', 'custom', ['damage_blocked_by_shield'], 20]
 };
 
 // Blocks with their own <block>_mined and <block>_placed boards.
@@ -62,15 +78,20 @@ for(pairs(global_blocks),
   global_sums:(block + '_placed') = [title + ' Placed', 'used', [block], 1]
 );
 
-// Boards that are not a plain sum. yapper and longest_life exist only on the
-// scoreboard: no stat keeps them, so they cannot be recounted.
+// Boards that are not a plain sum. chat_messages and longest_life exist only on
+// the scoreboard: no stat keeps them, so they cannot be recounted.
 global_other = {
   'playtime_hours' -> 'Playtime (hours)',
-  'clumsiness' -> 'Clumsiness (deaths per 100h)',
-  'cant_sit_still' -> 'Can\'t Sit Still (jumps per hour)',
+  'deaths_per_100h' -> 'Deaths per 100 Hours',
+  'jumps_per_hour' -> 'Jumps per Hour',
+  'hearts_lost_per_death' -> 'Hearts Lost per Death',
+  // Scores are whole numbers, and per single sleep most would round to zero.
+  'beds_per_10_sleeps' -> 'Beds Placed per 10 Sleeps',
+  'minutes_since_sleep' -> 'Minutes Since Sleeping',
   'longest_life' -> 'Longest Life (hours)',
-  'yapper' -> 'Yapper (chat messages)'
+  'chat_messages' -> 'Chat Messages Sent'
 };
+global_beds = items('_bed$');
 global_boards = [...keys(global_sums), ...keys(global_other)];
 
 // 'category/stat' -> the sums it belongs to, so an event only does a lookup.
@@ -125,9 +146,17 @@ update_timed(p) -> (
   set_score('playtime_hours', name, floor(ticks / 72000));
   // The first hour would give silly numbers.
   if(ticks >= 72000,
-    set_score('clumsiness', name, floor(stat(p, 'custom', 'deaths') * 7200000 / ticks));
-    set_score('cant_sit_still', name, floor(stat(p, 'custom', 'jump') * 72000 / ticks))
+    set_score('deaths_per_100h', name, floor(stat(p, 'custom', 'deaths') * 7200000 / ticks));
+    set_score('jumps_per_hour', name, floor(stat(p, 'custom', 'jump') * 72000 / ticks))
   );
+  set_score('hearts_lost_per_death', name,
+    floor(stat(p, 'custom', 'damage_taken') / 20 / max(1, stat(p, 'custom', 'deaths'))));
+  beds = 0;
+  for(global_beds, beds += stat(p, 'used', _));
+  sleeps = stat(p, 'custom', 'sleep_in_bed') + stat(p, 'custom', 'sleep_in_straw_bed');
+  set_score('beds_per_10_sleeps', name, floor(beds * 10 / max(1, sleeps)));
+  // Only counts time spent playing.
+  set_score('minutes_since_sleep', name, floor(stat(p, 'custom', 'time_since_rest') / 1200));
   life = floor(stat(p, 'custom', 'time_since_death') / 72000);
   best = scoreboard('longest_life', name);
   if(best == null || life > best, scoreboard('longest_life', name, life))
@@ -176,8 +205,8 @@ __on_statistic(p, category, event, value) -> (
 
 __on_player_message(p, message) -> if(!is_bot(p),
   name = p ~ 'command_name';
-  count = scoreboard('yapper', name);
-  scoreboard('yapper', name, if(count == null, 0, count) + 1);
+  count = scoreboard('chat_messages', name);
+  scoreboard('chat_messages', name, if(count == null, 0, count) + 1);
   null
 );
 

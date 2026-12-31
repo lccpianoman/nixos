@@ -64,20 +64,24 @@ these objectives up to date as players play:
 
 | Objective | Counts |
 |---|---|
-| `blocks_mined` | all blocks; Minecraft only counts them per type |
+| `blocks_mined`, `items_crafted`, `items_dropped` | all of them; Minecraft only counts per type |
 | `blocks_placed` | uses of items that are blocks, since there is no "placed" stat; carrots, potatoes and berries are not counted, since eating them counts as using them |
 | `<block>_mined`, `<block>_placed` | one block: `obsidian`, `blue_ice` |
-| `playtime_hours` | the datapacks' own playtime scores miss time from before they first saw a player |
+| `buttons_placed`, `dirt_placed`, `tnt_placed`, `saplings_planted` | groups of blocks; dirt includes grass blocks |
+| `fires_put_out`, `bee_nests_broken`, `lecterns_broken` | bee nests include hives |
+| `rockets_used`, `goat_horns_blown`, `rotten_flesh_eaten`, `stone_tool_uses`, `gold_tool_uses` | item uses |
+| `elytra_swaps` | putting on an elytra or chestplate by right-clicking it |
 | `foot_km` | walking, sprinting and crouching, not wading, swimming or climbing |
-| `items_crafted`, `litterbug` | items crafted, items dropped |
-| `button_masher`, `dirt_goblin`, `demolition`, `lumberjack_jr` | buttons, dirt and grass blocks, TNT, and saplings placed |
-| `firefighter` | fires punched out |
-| `rocket_fuel`, `toot_toot`, `desperate_times` | rockets used, goat horns blown, rotten flesh eaten |
-| `rage_quits`, `good_nights_sleep` | times left the server, times slept |
-| `human_shield` | hearts of damage blocked by shields |
-| `clumsiness`, `cant_sit_still` | deaths per 100 hours, jumps per hour; updated once a minute |
+| `underwater_km`, `boat_km`, `happy_ghast_km` | other ways to travel |
+| `poppies_picked_up`, `bells_rung`, `times_slept`, `times_left` | `times_left` is leaving the server |
+| `hearts_blocked` | damage blocked by shields |
+| `playtime_hours` | the datapacks' own playtime scores miss time from before they first saw a player |
+| `deaths_per_100h`, `jumps_per_hour`, `hearts_lost_per_death`, `beds_per_10_sleeps` | ratios, updated once a minute |
+| `minutes_since_sleep` | time played since last sleeping, updated once a minute |
 | `longest_life` | most hours played without dying, from 2026-12-30 on |
-| `yapper` | chat messages, from 2026-12-30 on |
+| `chat_messages` | chat messages, from 2026-12-30 on |
+
+Names and titles say what is counted.
 
 To show one in game (`list` instead of `sidebar` for the Tab list):
 
@@ -97,7 +101,7 @@ restart. It is kept out of Nix for that reason: nix-minecraft's `symlinks` and
 
 Each player's scores are recounted from their own stats when they join, so the
 boards correct themselves after a crash or a restored backup. The exceptions
-are `longest_life` and `yapper`, which exist only on the scoreboard. Bots spawned with
+are `longest_life` and `chat_messages`, which exist only on the scoreboard. Bots spawned with
 `/player` are ignored. The app needs Carpet, so after a Minecraft update check
 that the server log says `App leaderboards loaded`.
 
