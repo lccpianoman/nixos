@@ -62,13 +62,22 @@ run a pack's `uninstall` function to update it: that deletes its scores.
 `hosts/nixcraft/minecraft/leaderboards.sc` is a Carpet (Scarpet) app that keeps
 these objectives up to date as players play:
 
-| Objective | Why not a normal stat |
+| Objective | Counts |
 |---|---|
-| `blocks_mined` | Minecraft counts mined blocks per type, with no total |
-| `blocks_placed` | there is only "used" per item, so this sums the items that are blocks; carrots, potatoes and berries are not counted, since eating them counts as using them |
-| `<block>_mined`, `<block>_placed` for `obsidian` and `blue_ice` | they are, but a plain objective would start everyone at zero |
-| `playtime_hours` | the datapacks' playtime scores miss time from before they first saw a player |
-| `foot_km` | walking, sprinting and crouching are separate stats; wading, swimming and climbing are not counted |
+| `blocks_mined` | all blocks; Minecraft only counts them per type |
+| `blocks_placed` | uses of items that are blocks, since there is no "placed" stat; carrots, potatoes and berries are not counted, since eating them counts as using them |
+| `<block>_mined`, `<block>_placed` | one block: `obsidian`, `blue_ice` |
+| `playtime_hours` | the datapacks' own playtime scores miss time from before they first saw a player |
+| `foot_km` | walking, sprinting and crouching, not wading, swimming or climbing |
+| `items_crafted`, `litterbug` | items crafted, items dropped |
+| `button_masher`, `dirt_goblin`, `demolition`, `lumberjack_jr` | buttons, dirt and grass blocks, TNT, and saplings placed |
+| `firefighter` | fires punched out |
+| `rocket_fuel`, `toot_toot`, `desperate_times` | rockets used, goat horns blown, rotten flesh eaten |
+| `rage_quits`, `good_nights_sleep` | times left the server, times slept |
+| `human_shield` | hearts of damage blocked by shields |
+| `clumsiness`, `cant_sit_still` | deaths per 100 hours, jumps per hour; updated once a minute |
+| `longest_life` | most hours played without dying, from 2026-12-30 on |
+| `yapper` | chat messages, from 2026-12-30 on |
 
 To show one in game (`list` instead of `sidebar` for the Tab list):
 
@@ -87,7 +96,8 @@ restart. It is kept out of Nix for that reason: nix-minecraft's `symlinks` and
 `files` are part of the server's unit, so changing one restarts the server.
 
 Each player's scores are recounted from their own stats when they join, so the
-boards correct themselves after a crash or a restored backup. Bots spawned with
+boards correct themselves after a crash or a restored backup. The exceptions
+are `longest_life` and `yapper`, which exist only on the scoreboard. Bots spawned with
 `/player` are ignored. The app needs Carpet, so after a Minecraft update check
 that the server log says `App leaderboards loaded`.
 
