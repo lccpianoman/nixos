@@ -12,6 +12,8 @@ __config() -> {'scope' -> 'global', 'stay_loaded' -> true};
 global_boards = {
   'blocks_mined' -> 'Blocks Mined',
   'blocks_placed' -> 'Blocks Placed',
+  'obsidian_mined' -> 'Obsidian Mined',
+  'obsidian_placed' -> 'Obsidian Placed',
   'playtime_hours' -> 'Playtime (hours)',
   'foot_km' -> 'Distance on Foot (km)'
 };
@@ -85,6 +87,8 @@ recount(p) -> (
   placed = 0;
   for(keys(global_placeable), placed += stat(p, 'used', _));
   set_score('blocks_placed', name, placed);
+  set_score('obsidian_mined', name, stat(p, 'mined', 'obsidian'));
+  set_score('obsidian_placed', name, stat(p, 'used', 'obsidian'));
   cm = 0;
   for(global_on_foot, cm += stat(p, 'custom', _));
   global_cm:name = cm;
@@ -107,9 +111,11 @@ __on_statistic(p, category, event, value) -> if(!is_bot(p), (
   name = p ~ 'command_name';
   if(
     category == 'mined',
-      add_score('blocks_mined', name, value),
+      add_score('blocks_mined', name, value);
+      if(event == 'obsidian', add_score('obsidian_mined', name, value)),
     category == 'used' && has(global_placeable, event),
-      add_score('blocks_placed', name, value),
+      add_score('blocks_placed', name, value);
+      if(event == 'obsidian', add_score('obsidian_placed', name, value)),
     category == 'custom' && (global_on_foot ~ event) != null && has(global_cm, name),
       global_cm:name += value;
       update_km(name)

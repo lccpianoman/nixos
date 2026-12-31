@@ -66,6 +66,7 @@ these objectives up to date as players play:
 |---|---|
 | `blocks_mined` | Minecraft counts mined blocks per type, with no total |
 | `blocks_placed` | there is only "used" per item, so this sums the items that are blocks; carrots, potatoes and berries are not counted, since eating them counts as using them |
+| `obsidian_mined`, `obsidian_placed` | they are, but a plain objective would start everyone at zero; crying obsidian is not counted |
 | `playtime_hours` | the datapacks' playtime scores miss time from before they first saw a player |
 | `foot_km` | walking, sprinting and crouching are separate stats; wading, swimming and climbing are not counted |
 
