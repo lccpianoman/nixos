@@ -4,19 +4,29 @@
 // itself whenever the server starts.
 //
 // Every score is recounted from the player's own stats when they join, and
-// moved by Carpet's stat events while they play. To add a board, give it a
-// title here, then a line in recount() and one in __on_statistic().
+// moved by Carpet's stat events while they play. For mined and placed boards of
+// one block, add it to global_blocks. For any other board, give it a title in
+// global_boards, then a line in recount() and one in __on_statistic().
 
 __config() -> {'scope' -> 'global', 'stay_loaded' -> true};
 
 global_boards = {
   'blocks_mined' -> 'Blocks Mined',
   'blocks_placed' -> 'Blocks Placed',
-  'obsidian_mined' -> 'Obsidian Mined',
-  'obsidian_placed' -> 'Obsidian Placed',
   'playtime_hours' -> 'Playtime (hours)',
   'foot_km' -> 'Distance on Foot (km)'
 };
+
+// Blocks with their own <block>_mined and <block>_placed boards.
+global_blocks = {
+  'obsidian' -> 'Obsidian',
+  'blue_ice' -> 'Blue Ice'
+};
+for(pairs(global_blocks),
+  [block, title] = _;
+  global_boards:(block + '_mined') = title + ' Mined';
+  global_boards:(block + '_placed') = title + ' Placed'
+);
 
 // Wading, swimming and climbing are left out on purpose.
 global_on_foot = ['walk_one_cm', 'sprint_one_cm', 'crouch_one_cm'];
@@ -87,8 +97,10 @@ recount(p) -> (
   placed = 0;
   for(keys(global_placeable), placed += stat(p, 'used', _));
   set_score('blocks_placed', name, placed);
-  set_score('obsidian_mined', name, stat(p, 'mined', 'obsidian'));
-  set_score('obsidian_placed', name, stat(p, 'used', 'obsidian'));
+  for(keys(global_blocks),
+    set_score(_ + '_mined', name, stat(p, 'mined', _));
+    set_score(_ + '_placed', name, stat(p, 'used', _))
+  );
   cm = 0;
   for(global_on_foot, cm += stat(p, 'custom', _));
   global_cm:name = cm;
@@ -112,10 +124,10 @@ __on_statistic(p, category, event, value) -> if(!is_bot(p), (
   if(
     category == 'mined',
       add_score('blocks_mined', name, value);
-      if(event == 'obsidian', add_score('obsidian_mined', name, value)),
+      if(has(global_blocks, event), add_score(event + '_mined', name, value)),
     category == 'used' && has(global_placeable, event),
       add_score('blocks_placed', name, value);
-      if(event == 'obsidian', add_score('obsidian_placed', name, value)),
+      if(has(global_blocks, event), add_score(event + '_placed', name, value)),
     category == 'custom' && (global_on_foot ~ event) != null && has(global_cm, name),
       global_cm:name += value;
       update_km(name)
